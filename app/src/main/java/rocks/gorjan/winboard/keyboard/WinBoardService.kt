@@ -365,7 +365,16 @@ class WinBoardService : InputMethodService(), KeyView.Listener {
         // anybody has tapped a field, so the first word typed can already be the name of
         // something.
         warmEmojiNames()
+        // Cross-window blur can be switched off underneath a keyboard that is using it -
+        // battery saver does it - and the glass has to give way to the opaque ground then.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(android.view.WindowManager::class.java)
+                ?.addCrossWindowBlurEnabledListener(mainExecutor, blurWatcher)
+        }
     }
+
+    /** See [onCreate]. Kept so it can be given back. */
+    private val blurWatcher = java.util.function.Consumer<Boolean> { paintNavigationBar() }
 
     /**
      * The keyboard's process is going away.
@@ -377,6 +386,10 @@ class WinBoardService : InputMethodService(), KeyView.Listener {
      */
     override fun onDestroy() {
         prefs.unregisterOnSharedPreferenceChangeListener(prefsWatcher)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(android.view.WindowManager::class.java)
+                ?.removeCrossWindowBlurEnabledListener(blurWatcher)
+        }
         super.onDestroy()
     }
 
@@ -901,6 +914,12 @@ class WinBoardService : InputMethodService(), KeyView.Listener {
         val host = window?.window ?: return
         WindowCompat.getInsetsController(host, host.decorView)
             .isAppearanceLightNavigationBars = !palette.isDark
+        // The glass is a property of the window too, and is asked for at the same moments.
+        // When it comes or goes, everything that paints the ground has to paint it again.
+        if (KeyboardGlass.apply(host, KeyboardAppearance.theme(themeManager), resources.displayMetrics.density)) {
+            this.host?.applyPalette(palette)
+            emoji?.applyPalette(palette)
+        }
     }
 
     /**

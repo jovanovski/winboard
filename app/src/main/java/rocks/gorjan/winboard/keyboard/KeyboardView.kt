@@ -2,6 +2,7 @@ package rocks.gorjan.winboard.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
@@ -175,8 +176,28 @@ class KeyboardView(
             if (keys.isEmpty()) requestLayout() else rebuild()
         }
 
-    private fun drawn(next: KeyboardLayout): KeyboardLayout =
-        if (numberRow) Layouts.withNumberRow(next) else next
+    private fun drawn(next: KeyboardLayout): KeyboardLayout {
+        val numbered = if (numberRow) Layouts.withNumberRow(next) else next
+        // The iPhone theme keeps the phone's bottom row - comma and full stop included.
+        return numbered
+    }
+
+    /**
+     * What the contextual key beside the space bar types, remembered for [drawn].
+     *
+     * Only the iPhone's row cares: it has no comma, so a comma leaves the key off altogether
+     * and anything else - the at sign of an address field - brings it back. See
+     * [Layouts.forApple].
+     */
+    private var contextual = ","
+
+    /** Puts up whatever [drawn] now says, keeping the grids already built. */
+    private fun redraw() {
+        val next = drawn(requested)
+        if (next.id == layout.id) return
+        layout = next
+        if (keys.isEmpty()) requestLayout() else rebuild()
+    }
 
     /**
      * Whether [layout] is a page the letters' number row has to be made up on.
@@ -308,6 +329,10 @@ class KeyboardView(
             field = value
             setBackgroundColor(groundColour())
             grids.values.forEach { grid -> grid.forEach { it.theme = value } }
+            // The glyphs and the bottom row are the theme's as well as the palette's: the
+            // iPhone draws its own, and puts the emoji key where the comma was.
+            applyPalette(palette)
+            redraw()
             // The two things that float above the keys, which are made of what the keys are
             // made of. Nothing else here has a shape of its own to change.
             popup.theme = value
@@ -707,6 +732,7 @@ class KeyboardView(
         // After the loop, which has just given the enter key the return arrow whatever the
         // field had asked it to show. See [applyEnterFace].
         applyEnterFace()
+        applyShiftStyle()
         invalidate()
     }
 
@@ -737,6 +763,11 @@ class KeyboardView(
         if (shift.key.style != style) {
             shift.key = shift.key.copy(style = style)
             shift.applyPalette(palette)
+        }
+        // The iPhone fills its arrow in rather than lighting the key. Set every time, since
+        // the palette pass hands every key its plain glyph back.
+        if (theme.apple) {
+            shift.glyph = if (shifted) appleShiftOn else glyphFor(Action.SHIFT)
         }
         shift.underline = shiftLocked
     }
@@ -785,7 +816,9 @@ class KeyboardView(
         // Neither mark is the return arrow, and neither is drawn at its size: they come out of
         // the appbar set, and they are standing in for a word rather than labelling a key.
         // See [KeyView.ENTER_MARK_GLYPH].
-        view.glyphFit = if (marked) KeyView.ENTER_MARK_GLYPH else null
+        view.glyphFit = if (marked && !theme.apple) KeyView.ENTER_MARK_GLYPH else null
+        // Anything but a plain new line. Only the iPhone's theme draws it - in blue.
+        view.actionKey = marked || enterLabel != null
         view.applyPalette(palette)
     }
 
@@ -799,7 +832,11 @@ class KeyboardView(
     private val markGlyphs = mutableMapOf<EnterMark, Drawable?>()
 
     private fun markGlyph(mark: EnterMark): Drawable? = markGlyphs.getOrPut(mark) {
-        when (mark) {
+        if (theme.apple) when (mark) {
+            EnterMark.SEARCH -> context.getDrawable(R.drawable.ios_search)
+            EnterMark.GO -> context.getDrawable(R.drawable.ios_go)
+            EnterMark.NONE -> null
+        }?.mutate() else when (mark) {
             EnterMark.SEARCH -> SvgIcon.fromAsset(context, "$ICONS/appbar.magnify.svg")
             EnterMark.GO -> SvgIcon.fromAsset(context, "$ICONS/appbar.arrow.right.svg")
             EnterMark.NONE -> null
@@ -827,6 +864,11 @@ class KeyboardView(
      * punctuation rather than letters and there is nothing for shift to do to them.
      */
     fun setContextualKey(character: String) {
+        if (contextual != character) {
+            contextual = character
+            // The iPhone's row has the key or does not depending on what it types.
+            if (theme.apple) redraw()
+        }
         val view = keys.firstOrNull { it.key.contextual } ?: return
         if (view.key.output == character) return
         val plain = character == ","
@@ -986,7 +1028,7 @@ class KeyboardView(
      * has no return arrow, having never needed one.
      */
     private fun glyphFor(action: Action): Drawable? = glyphs.getOrPut(action) {
-        val drawable = when (action) {
+        val drawable = if (theme.apple) appleGlyph(action) else when (action) {
             Action.SHIFT -> SvgIcon.fromAsset(context, "$ICONS/appbar.arrow.up.svg")
             Action.BACKSPACE -> context.getDrawable(R.drawable.kb_backspace)
             Action.ENTER -> context.getDrawable(R.drawable.kb_enter)
@@ -996,6 +1038,24 @@ class KeyboardView(
         }
         drawable?.mutate()
     }
+
+    /**
+     * The iPhone theme's glyphs: drawn for it, on one grid, in the system's outline style.
+     *
+     * Its own set rather than the phone's icons tinted, because the shapes are a large part
+     * of what makes that keyboard look like itself - the hollow arrow that fills in when
+     * shift is on, the tag-shaped delete, the bent return arrow.
+     */
+    private fun appleGlyph(action: Action): Drawable? = when (action) {
+        Action.SHIFT -> context.getDrawable(R.drawable.ios_shift)
+        Action.BACKSPACE -> context.getDrawable(R.drawable.ios_delete)
+        Action.ENTER -> context.getDrawable(R.drawable.ios_return)
+        Action.EMOJI -> context.getDrawable(R.drawable.ios_emoji)
+        else -> null
+    }
+
+    /** Shift while shift is on, under the iPhone's theme: the same arrow, filled. */
+    private val appleShiftOn: Drawable? by lazy { context.getDrawable(R.drawable.ios_shift_on)?.mutate() }
 
     // ---------------------------------------------------------------- geometry
 
@@ -1155,7 +1215,8 @@ class KeyboardView(
      * colour, and the gutters between these keys are that dialog showing through.
      */
     private fun groundColour(): Int =
-        if (theme.drawsKeys) palette.background
+        if (KeyboardGlass.showing(theme)) Color.TRANSPARENT
+        else if (theme.drawsKeys) palette.background
         else androidx.core.graphics.ColorUtils.blendARGB(
             palette.background, palette.foreground, GROUND_ALPHA
         )

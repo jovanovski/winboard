@@ -99,8 +99,10 @@ internal class KeyPreviewPopup(
         val faceRight = key.right - gap / 2f
         val faceTop = key.top + gap / 2f + key.overhang
 
-        val width = faceRight - faceLeft
-        val height = keyH * HEIGHT_FRACTION
+        // Wider than the key where the shell's float is, and centred over it either way.
+        val widen = theme.chrome?.previewWiden ?: 1f
+        val width = (faceRight - faceLeft) * widen
+        val height = keyH * HEIGHT_FRACTION * (if (widen > 1f) APPLE_TALLER else 1f)
         // Directly above the key with one gutter between, so the flag reads as belonging to
         // the key rather than floating loose over the row above it.
         val top = faceTop - gap - height
@@ -109,7 +111,7 @@ internal class KeyPreviewPopup(
 
         val at = IntArray(2)
         anchor.getLocationInWindow(at)
-        val x = at[0] + faceLeft.toInt()
+        val x = at[0] + (faceLeft - (width - (faceRight - faceLeft)) / 2f).toInt()
         val y = at[1] + top.toInt()
 
         if (window.isShowing) {
@@ -170,11 +172,12 @@ internal class KeyPreviewPopup(
             } else {
                 chrome.key(
                     canvas, 0f, 0f, width.toFloat(), height.toFloat(),
-                    resources.displayMetrics.density, pressed = false, default = false
+                    resources.displayMetrics.density, pressed = false, default = false,
+                    lifted = true
                 )
             }
 
-            ink.typeface = if (theme.tahoma) classicFont else font
+            ink.typeface = theme.face(classicFont, font)
             ink.textAlign = Paint.Align.CENTER
             ink.color = chrome?.ink ?: palette.onAccent()
             // Centred on the ink of this particular character rather than on the font's line,
@@ -194,6 +197,12 @@ internal class KeyPreviewPopup(
 
         /** As tall as a cell of the alternates row, so the two float at the same size. */
         const val HEIGHT_FRACTION = 0.82f
+
+        /**
+         * How much taller the iPhone's float is than the phone's: it is a magnified key,
+         * not a flag, and its shadow takes some of the height.
+         */
+        const val APPLE_TALLER = 1.25f
 
         /**
          * The character, against the flag's own height rather than a key's width.

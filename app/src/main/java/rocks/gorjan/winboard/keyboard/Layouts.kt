@@ -579,6 +579,65 @@ object Layouts {
     /** Added to a letter layout's id for its number-row twin. Never stored anywhere. */
     private const val NUMBER_ROW_ID = "+numbers"
 
+    // ------------------------------------------------------------------ the iPhone's row
+
+    /**
+     * A letter layout with the iPhone's bottom row in place of the phone's.
+     *
+     * `123`, the emoji key, the space bar and return - no comma and no full stop, which the
+     * iPhone leaves to the `123` page and to the double space. In a field that wanted
+     * something other than a comma beside the space bar, an address or a link, the
+     * contextual key comes back between space and return with a full stop after it, which
+     * is the row the iPhone puts up for an email address.
+     *
+     * The keyboard's settings lived behind a hold on the full stop. On the plain row there is
+     * no full stop, so they move to a hold on the emoji key.
+     *
+     * Letter layouts only. The symbol pages keep the phone's row with its comma and full
+     * stop, because their third row has nowhere else to put either, and they keep the same
+     * height either way so going to `123` and back never resizes the window.
+     */
+    fun forApple(layout: KeyboardLayout, contextual: String): KeyboardLayout {
+        if (layout.language.isEmpty()) return layout
+        val plain = contextual == ","
+        return apple.getOrPut(layout.id + if (plain) APPLE_ID else APPLE_ID + "@") {
+            val at = layout.rows.indexOfLast { row -> row.keys.any { it.action == Action.SPACE } }
+            if (at < 0) return@getOrPut layout
+            val old = layout.rows[at]
+            val scale = layout.columns / 10f
+            val side = APPLE_SIDE * scale
+            val enter = APPLE_ENTER * scale
+            val extras = if (plain) emptyList() else
+                old.keys.filter { it.contextual || it.holdAction == Action.SETTINGS }
+                    .map { it.copy(span = scale) }
+            val space = old.keys.first { it.action == Action.SPACE }
+            val keys = listOf(
+                old.keys.first { it.action == Action.SYMBOLS }.copy(span = side),
+                Key(
+                    span = side, style = Style.FUNCTION, action = Action.EMOJI,
+                    holdAction = if (plain) Action.SETTINGS else null
+                ),
+                space.copy(span = layout.columns - side * 2 - enter - extras.sumOf { it.span.toDouble() }.toFloat())
+            ) + extras + listOf(
+                old.keys.first { it.action == Action.ENTER }.copy(span = enter)
+            )
+            layout.copy(
+                id = layout.id + if (plain) APPLE_ID else APPLE_ID + "@",
+                rows = layout.rows.toMutableList().also { it[at] = old.copy(keys = keys) }
+            )
+        }
+    }
+
+    /** One per layout and row, made the first time it is asked for. See [forApple]. */
+    private val apple = mutableMapOf<String, KeyboardLayout>()
+
+    /** Added to a letter layout's id for its iPhone twin. Never stored anywhere. */
+    private const val APPLE_ID = "+apple"
+
+    /** `123` and the emoji key, and return, in tenths of the row: measured off the iPhone. */
+    private const val APPLE_SIDE = 1.25f
+    private const val APPLE_ENTER = 2.3f
+
     /**
      * The layout for whichever subtype the system says the keyboard currently is.
      *

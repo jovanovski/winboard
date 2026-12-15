@@ -179,7 +179,7 @@ internal class AlternatesPopup(
 
         override fun onDraw(canvas: Canvas) {
             if (chars.isEmpty()) return
-            ink.typeface = if (theme.tahoma) classicFont else font
+            ink.typeface = theme.face(classicFont, font)
             ink.textAlign = Paint.Align.CENTER
             val chrome = theme.chrome
             val density = resources.displayMetrics.density
@@ -197,7 +197,7 @@ internal class AlternatesPopup(
                 } else if (chrome != null) {
                     chrome.key(
                         canvas, x, 0f, x + cellW, height.toFloat(),
-                        density, pressed = false, default = false
+                        density, pressed = false, default = false, lifted = theme.apple
                     )
                 } else {
                     face.color = fill()

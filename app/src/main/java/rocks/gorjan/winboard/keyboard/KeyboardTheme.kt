@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import androidx.annotation.ColorInt
 import rocks.gorjan.winboard.KeyboardPalette
 
@@ -87,6 +88,20 @@ enum class KeyboardTheme(
         "Aero's push button: the same shape in cool grey, glossed across the top half, " +
             "and it answers a press by going blue rather than by lighting up. Segoe UI, " +
             "which is the face Vista introduced."
+    ),
+
+    IOS(
+        "ios",
+        "iOS 27",
+        "the iPhone's own keyboard: rounded keys of one colour on frosted glass, with the " +
+            "letters in the system's face, no corner marks, emoji beside the space bar and " +
+            "a blue return key when the field wants a search, a send or a go."
+    ),
+
+    IOS_DARK(
+        "ios_dark",
+        "iOS 27, dark",
+        "the same keyboard as the phone draws it in dark mode: grey keys on smoked glass."
     );
 
     /**
@@ -105,7 +120,43 @@ enum class KeyboardTheme(
             WINXP -> KeyChrome.LUNA
             WINXP_TASKBAR -> KeyChrome.LUNA_TASKBAR
             VISTA -> KeyChrome.AERO
+            IOS -> KeyChrome.GLASS
+            IOS_DARK -> KeyChrome.GLASS_DARK
         }
+
+    /**
+     * Whether this is one of the iPhone's keyboards rather than one of Microsoft's.
+     *
+     * Everything below that is not a colour follows from it: the system face rather than
+     * Segoe or Tahoma, no marks in the key corners, iOS-shaped glyphs, and the iPhone's own
+     * bottom row. One question asked in several places rather than one flag per difference,
+     * because none of them makes sense without the others.
+     */
+    val apple: Boolean get() = this == IOS || this == IOS_DARK
+
+    /**
+     * Whether a key carries what its hold produces in its top corner.
+     *
+     * The phone and all three Windows shells do - it is how this keyboard teaches its holds.
+     * The iPhone never has: its keys say one thing each, and the holds are still there for
+     * anybody who knows to look.
+     */
+    val cornerMarks: Boolean get() = true
+
+    /**
+     * The face for what is written on the keys: [classic] for the Tahoma themes, the
+     * system's own sans for the iPhone, and [own] - Segoe, whichever weight the caller uses
+     * - for the rest.
+     *
+     * The iPhone's face is San Francisco, which is licensed for Apple's platforms and
+     * nowhere else, so it is not shipped here. The system sans is the nearest thing every
+     * phone already has: the same geometric, open grotesque at the same proportions.
+     */
+    fun face(classic: Typeface?, own: Typeface?): Typeface? = when {
+        tahoma -> classic
+        apple -> SYSTEM_SANS
+        else -> own
+    }
 
     /**
      * Whether the keys are a shape this theme draws for itself.
@@ -157,6 +208,9 @@ enum class KeyboardTheme(
          * that knows a theme this one does not, and a restored backup from either.
          */
         fun of(id: String?): KeyboardTheme = entries.firstOrNull { it.id == id } ?: PHONE
+
+        /** The system sans, for [face]. Made once: `Typeface.create` is a lookup, not free. */
+        private val SYSTEM_SANS: Typeface by lazy { Typeface.create("sans-serif", Typeface.NORMAL) }
     }
 }
 
@@ -222,8 +276,68 @@ internal sealed interface KeyChrome {
         left: Float, top: Float, right: Float, bottom: Float,
         density: Float,
         pressed: Boolean,
-        default: Boolean
+        default: Boolean,
+        /** A key that does something rather than types something: shift, delete, `123`. */
+        function: Boolean = false,
+        /**
+         * The enter key on a field that asked for an action - search, send, go - rather than
+         * for a new line. Only the iPhone draws that differently; the Windows shells ignore it.
+         */
+        action: Boolean = false,
+        /**
+         * Floating over the keys rather than among them: the key preview and the alternates
+         * row. A key drawn in the colour of the keys under it needs a shadow to be seen at
+         * all, which only a flat key has to ask for.
+         */
+        lifted: Boolean = false
     )
+
+    /**
+     * What is written on a key in a particular state, where that is not always [ink].
+     *
+     * The Windows shells write in one colour whatever the key is doing. The iPhone writes
+     * white on its blue return key, and black on shift once shift is on in dark mode, where
+     * the key turns white.
+     */
+    @ColorInt
+    fun inkFor(pressed: Boolean, default: Boolean, action: Boolean): Int = ink
+
+    /**
+     * How much further in than the gutter the key is drawn, either side, in key widths.
+     *
+     * Zero for the Windows shells, whose buttons sat almost edge to edge. The iPhone's keys
+     * stand much further apart - a gap of a fifth of a key between them across a row, and a
+     * third of one between rows - and drawing them that way without moving them keeps every
+     * touch target exactly where it was. Only the paint shrinks; the key still answers a thumb
+     * right up to the edge of its gutter, which is also how the iPhone does it.
+     */
+    val trimX: Float get() = 0f
+    val trimY: Float get() = 0f
+
+    /** How much larger than the phone's letters this shell writes them. */
+    val labelScale: Float get() = 1f
+
+    /** The same for the words on function keys - `123`, `send`, `done`. */
+    val functionLabelScale: Float get() = 1f
+
+    /**
+     * How much wider than the key the preview float is.
+     *
+     * The phone lifted a copy exactly the key's width. The iPhone's is a rounded rectangle
+     * half again as wide, and that width is most of how it reads as a magnified key.
+     */
+    val previewWiden: Float get() = 1f
+
+    /**
+     * The ground as frosted glass, or null for a shell with an opaque one.
+     *
+     * Translucent, for the service to put behind the window as a blurred backdrop when the
+     * device can blur across windows. The palette's own background stays opaque, because
+     * it is also what every popup and panel is filled with, and those have no blur under
+     * them to make a translucent fill read as glass rather than as a mistake.
+     */
+    @get:ColorInt
+    val glass: Int? get() = null
 
     companion object {
         /** Windows 98's raised bevel. See [Win98]. */
@@ -358,6 +472,161 @@ internal sealed interface KeyChrome {
             pressedBorder = 0xFF3D7BAD.toInt(),
             gloss = true
         )
+
+        /**
+         * The iPhone's keyboard, light. See [Glass].
+         *
+         * Every key one colour since iOS 26 - the darker shift, delete, `123` and return of
+         * the years before are gone - which is the white here. The ground is the light glass
+         * as it comes out over an ordinary white app; the accent is the system blue, which is
+         * what the return key turns when a field asks for an action and what the suggestion
+         * under a finger is drawn in.
+         */
+        val GLASS: KeyChrome = Glass(
+            palette = KeyboardPalette(
+                accent = 0xFF0088FF.toInt(),
+                background = 0xFFDDDFE4.toInt(),
+                foreground = Color.BLACK,
+                foregroundSubtle = 0xFF8A8A8E.toInt(),
+                inactive = Color.argb(38, 0, 0, 0),
+                chrome = 0xFFDDDFE4.toInt(),
+                onChrome = Color.BLACK,
+                isDark = false
+            ),
+            face = 0xFFFFFFFF.toInt(),
+            pressedFace = 0xFFB9BCC4.toInt(),
+            letterPressedFace = 0xFFEEEFF2.toInt(),
+            onFace = 0xFFFFFFFF.toInt(),
+            onInk = Color.BLACK,
+            ink = Color.BLACK,
+            subtleInk = 0xFF8A8A8E.toInt(),
+            actionFace = 0xFF0088FF.toInt(),
+            actionPressedFace = 0xFF006ACC.toInt(),
+            glass = Color.argb(178, 0xE4, 0xE6, 0xEB),
+            shadow = Color.argb(60, 0, 0, 0)
+        )
+
+        /**
+         * The same keyboard in dark mode.
+         *
+         * Mid-grey keys on smoked glass. Shift, once on, turns white with black on it, which
+         * is the one place in dark mode the iPhone still swaps a key's colour round.
+         */
+        val GLASS_DARK: KeyChrome = Glass(
+            palette = KeyboardPalette(
+                accent = 0xFF0091FF.toInt(),
+                background = 0xFF1F1F22.toInt(),
+                foreground = Color.WHITE,
+                foregroundSubtle = 0xFF98989F.toInt(),
+                inactive = Color.argb(51, 255, 255, 255),
+                chrome = 0xFF1F1F22.toInt(),
+                onChrome = Color.WHITE,
+                isDark = true
+            ),
+            face = 0xFF4B4B50.toInt(),
+            pressedFace = 0xFF2C2C30.toInt(),
+            letterPressedFace = 0xFF606066.toInt(),
+            onFace = 0xFFFFFFFF.toInt(),
+            onInk = Color.BLACK,
+            ink = Color.WHITE,
+            subtleInk = 0xFF98989F.toInt(),
+            actionFace = 0xFF0091FF.toInt(),
+            actionPressedFace = 0xFF0070C9.toInt(),
+            glass = Color.argb(196, 0x1C, 0x1C, 0x1F),
+            shadow = Color.argb(110, 0, 0, 0)
+        )
+    }
+}
+
+/**
+ * The iPhone's key, as iOS 26 redrew it and iOS 27 kept it.
+ *
+ * A rounded rectangle of one flat colour, with no edge and no shadow under it - the drop
+ * shadow every key had from iOS 7 to 18 went with the Liquid Glass redesign, and so did the
+ * darker function keys. What tells a key from the ground is only that it is a different
+ * colour, which is why the ground matters and is glass where the device can draw glass.
+ *
+ * Proportions from a measured replica of the keyboard: the face is about 82% of the pitch
+ * across and 77% of it down, and the corner is about a quarter of the key's width.
+ */
+private class Glass(
+    override val palette: KeyboardPalette,
+    @param:ColorInt private val face: Int,
+    /** A function key under a thumb. It darkens; the letters do not, they lift a preview. */
+    @param:ColorInt private val pressedFace: Int,
+    /** A letter under a thumb, for anybody who has the preview turned off. Barely there. */
+    @param:ColorInt private val letterPressedFace: Int,
+    /** Shift while shift is on. */
+    @param:ColorInt private val onFace: Int,
+    @param:ColorInt private val onInk: Int,
+    @param:ColorInt override val ink: Int,
+    @param:ColorInt override val subtleInk: Int,
+    @param:ColorInt private val actionFace: Int,
+    @param:ColorInt private val actionPressedFace: Int,
+    @param:ColorInt override val glass: Int,
+    @param:ColorInt private val shadow: Int
+) : KeyChrome {
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    override val trimX: Float get() = TRIM_X
+    override val trimY: Float get() = TRIM_Y
+    override val labelScale: Float get() = 1.12f
+    override val functionLabelScale: Float get() = 1.15f
+    override val previewWiden: Float get() = 1.5f
+
+    override fun inkFor(pressed: Boolean, default: Boolean, action: Boolean): Int = when {
+        action -> Color.WHITE
+        default -> onInk
+        else -> ink
+    }
+
+    override fun key(
+        canvas: Canvas,
+        left: Float, top: Float, right: Float, bottom: Float,
+        density: Float,
+        pressed: Boolean,
+        default: Boolean,
+        function: Boolean,
+        action: Boolean,
+        lifted: Boolean
+    ) {
+        rect.set(left, top, right, bottom)
+        fill.color = when {
+            action -> if (pressed) actionPressedFace else actionFace
+            default -> onFace
+            pressed -> if (function) pressedFace else letterPressedFace
+            else -> face
+        }
+        // Rounded by the smaller of the two measures so the space bar, which is long and the
+        // usual height, gets the same corner as a letter instead of one six times as round.
+        val radius = minOf((right - left) * RADIUS_OF_WIDTH, (bottom - top) * RADIUS_OF_HEIGHT)
+        if (lifted) {
+            // A soft shadow under the float and nothing else: inset so the blur stays inside
+            // the window it is drawn in, which is exactly this rectangle and clips anything
+            // that strays outside it.
+            val blur = SHADOW_DP * density
+            rect.inset(blur, blur)
+            rect.offset(0f, -blur / 3f)
+            fill.setShadowLayer(blur * 0.8f, 0f, blur / 3f, shadow)
+            canvas.drawRoundRect(rect, radius, radius, fill)
+            fill.clearShadowLayer()
+            return
+        }
+        canvas.drawRoundRect(rect, radius, radius, fill)
+    }
+
+    private companion object {
+        /** See [KeyChrome.trimX]. Brings the gaps from the phone's to the iPhone's. */
+        const val TRIM_X = 0.047f
+        const val TRIM_Y = 0.13f
+
+        const val RADIUS_OF_WIDTH = 0.25f
+        const val RADIUS_OF_HEIGHT = 0.18f
+
+        /** How far a floating key's shadow spreads. */
+        const val SHADOW_DP = 4f
     }
 }
 
@@ -384,7 +653,10 @@ private object Bevelled : KeyChrome {
         left: Float, top: Float, right: Float, bottom: Float,
         density: Float,
         pressed: Boolean,
-        default: Boolean
+        default: Boolean,
+        function: Boolean,
+        action: Boolean,
+        lifted: Boolean
     ) {
         fill.shader = null
         fill.color = Win98.FACE
@@ -458,7 +730,10 @@ private class Rounded(
         left: Float, top: Float, right: Float, bottom: Float,
         density: Float,
         pressed: Boolean,
-        default: Boolean
+        default: Boolean,
+        function: Boolean,
+        action: Boolean,
+        lifted: Boolean
     ) {
         val line = maxOf(1f, BORDER_DP * density)
         val radius = RADIUS_DP * density

@@ -82,8 +82,8 @@ internal class ThemePreview(
 
     /** One row of letters, indented by [indent] keys from the left. */
     private fun row(canvas: Canvas, letters: String, y: Float, indent: Float) {
-        ink.typeface = if (theme.tahoma) tahoma else segoe
-        ink.textSize = keyW * KeyView.LABEL_TEXT
+        ink.typeface = theme.face(tahoma, segoe)
+        ink.textSize = keyW * KeyView.LABEL_TEXT * (chrome?.labelScale ?: 1f)
         ink.textAlign = Paint.Align.CENTER
 
         letters.forEachIndexed { i, letter ->
@@ -97,14 +97,16 @@ internal class ThemePreview(
                 fill.color = if (pressed) palette.accent else blend(KeyView.LETTER_FILL_ALPHA)
                 canvas.drawRect(left, y, right, y + keyH, fill)
             } else {
+                val tx = chrome.trimX * keyW
+                val ty = chrome.trimY * keyW
                 chrome.key(
-                    canvas, left, y, right, y + keyH,
+                    canvas, left + tx, y + ty, right - tx, y + keyH - ty,
                     resources.displayMetrics.density, pressed = pressed, default = false
                 )
             }
 
             ink.color = when {
-                chrome != null -> chrome.ink
+                chrome != null -> chrome.inkFor(pressed, default = false, action = false)
                 pressed -> palette.onAccent()
                 else -> palette.foreground
             }

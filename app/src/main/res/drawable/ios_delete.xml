@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Delete: a tag pointing left, with a cross in it. Drawn for the iOS theme on a 24-unit grid; tinted by the key. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8.6,5.6 L19.2,5.6 Q21.4,5.6 21.4,7.8 L21.4,16.2 Q21.4,18.4 19.2,18.4 L8.6,18.4 L2.6,12 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M11.6,9.2 L17,14.8 M17,9.2 L11.6,14.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+</vector>

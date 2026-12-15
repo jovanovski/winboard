@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search: a magnifier. Drawn for the iOS theme on a 24-unit grid; tinted by the key. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M3.8,10.2 A6.4,6.4 0 1,0 16.6,10.2 A6.4,6.4 0 1,0 3.8,10.2 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.9" />
+    <path
+        android:pathData="M15,14.8 L20.2,20"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+</vector>

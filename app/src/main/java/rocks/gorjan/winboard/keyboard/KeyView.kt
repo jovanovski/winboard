@@ -306,6 +306,21 @@ class KeyView(
             invalidate()
         }
 
+    /**
+     * The enter key on a field that asked for an action rather than a new line.
+     *
+     * Set by the grid alongside the label or mark it gives the key. Only the iPhone's theme
+     * draws it any differently - a blue key with white on it - but it is a fact about the
+     * key, so it is held here whichever theme is up.
+     */
+    var actionKey = false
+        set(value) {
+            if (field == value) return
+            field = value
+            tintGlyph()
+            invalidate()
+        }
+
     private val face = Paint()
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -702,7 +717,7 @@ class KeyView(
         // The chrome's ink rather than the palette's, because the key is not the ground. See
         // [KeyChrome.ink]: under Luna the ground is the taskbar's blue with white on it and
         // the keys are white with black on them, and one value cannot be both.
-        theme.chrome?.let { return it.ink }
+        theme.chrome?.let { return it.inkFor(lit, key.style == Style.ACCENT, actionKey) }
         return if (lit || key.style == Style.ACCENT) palette.onAccent() else palette.foreground
     }
 
@@ -721,7 +736,12 @@ class KeyView(
      * which is not what the phone did. These are the sizes that make the *drawn* glyphs come
      * out at the sizes measured off the phone.
      */
-    private fun glyphScale(): Float = glyphFit ?: when (key.action) {
+    private fun glyphScale(): Float = glyphFit ?: if (theme.apple) when (key.action) {
+        // Emoji and return (and the search / go marks it wears) read heavier than the two
+        // arrows at the same size, so they sit a step smaller beside them.
+        Action.EMOJI, Action.ENTER -> APPLE_SMALL_GLYPH
+        else -> APPLE_GLYPH
+    } else when (key.action) {
         Action.SHIFT -> SHIFT_GLYPH
         Action.BACKSPACE -> BACKSPACE_GLYPH
         Action.ENTER -> ENTER_GLYPH
@@ -801,7 +821,7 @@ class KeyView(
      * pixels low. Geometry is already right when there is nothing to correct for.
      */
     private fun labelDrop(): Float =
-        if (key.hint == null && hintGlyph == null) 0f
+        if (!theme.cornerMarks || (key.hint == null && hintGlyph == null)) 0f
         else LABEL_DROP_DP * resources.displayMetrics.density
 
     /** What a corner mark is painted, whether it is a character or a drawing. */
@@ -851,11 +871,15 @@ class KeyView(
      * shells said "this is the one that is armed".
      */
     private fun drawFace(canvas: Canvas) {
-        val left = inset
-        val top = faceTop
-        val right = width - inset
-        val bottom = height - inset
         val chrome = theme.chrome
+        // Drawn further in than the gutter where the shell spaces its keys wider than the
+        // phone did. The paint only: the view, and so the touch target, stays the size it was.
+        val trimX = (chrome?.trimX ?: 0f) * keyW
+        val trimY = (chrome?.trimY ?: 0f) * keyW
+        val left = inset + trimX
+        val top = faceTop + trimY
+        val right = width - inset - trimX
+        val bottom = height - inset - trimY
         if (chrome == null) {
             canvas.drawRect(left, top, right, bottom, face)
             return
@@ -864,7 +888,9 @@ class KeyView(
             canvas, left, top, right, bottom,
             resources.displayMetrics.density,
             pressed = lit,
-            default = key.style == Style.ACCENT
+            default = key.style == Style.ACCENT,
+            function = key.action != null && key.action != Action.SPACE,
+            action = actionKey
         )
     }
 
@@ -930,10 +956,11 @@ class KeyView(
             // looks like a key that types the word.
             val quiet = key.action == Action.SPACE
             ink.typeface = if (quiet) quietFace() else labelFace()
+            val chrome = theme.chrome
             ink.textSize = textUnit() * when {
                 quiet -> HINT_TEXT
-                key.action == null -> LABEL_TEXT
-                else -> FUNCTION_LABEL_TEXT
+                key.action == null -> LABEL_TEXT * (chrome?.labelScale ?: 1f)
+                else -> FUNCTION_LABEL_TEXT * (chrome?.functionLabelScale ?: 1f)
             }
             ink.color = if (quiet) hintColour() else onFace()
             ink.textAlign = Paint.Align.CENTER
@@ -952,18 +979,28 @@ class KeyView(
             canvas.drawText(label, width / 2f, labelBaseline(label), ink)
         }
 
-        hintGlyph?.let { mark ->
+        // Nothing in the corners for a theme whose keys never had anything there. The holds
+        // are unchanged; only the mark that advertises them is left off.
+        // From the corner of the face as drawn, which a shell with floating keys insets
+        // from the cell - the iPhone's - rather than from the cell itself.
+        // The iPhone's keys are rounded hard enough that the phone's padding puts the mark
+        // in the curve, so it sits further in there, and a little smaller.
+        val padX = textUnit() * if (theme.apple) APPLE_HINT_PAD else HINT_PAD
+        val padY = textUnit() * if (theme.apple) APPLE_HINT_PAD_TOP else HINT_PAD
+        val hintLeft = inset + (theme.chrome?.trimX ?: 0f) * keyW + padX
+        val hintTop = faceTop + (theme.chrome?.trimY ?: 0f) * keyW + padY
+        if (theme.cornerMarks) hintGlyph?.let { mark ->
             val side = (textUnit() * HINT_GLYPH).toInt()
-            val left = (inset + textUnit() * HINT_PAD).toInt()
-            val top = (faceTop + textUnit() * HINT_PAD).toInt()
+            val left = hintLeft.toInt()
+            val top = hintTop.toInt()
             mark.setTint(hintColour())
             mark.setBounds(left, top, left + side, top + side)
             mark.draw(canvas)
         }
 
-        key.hint?.let { hint ->
+        if (theme.cornerMarks) key.hint?.let { hint ->
             ink.typeface = quietFace()
-            ink.textSize = textUnit() * HINT_TEXT
+            ink.textSize = textUnit() * if (theme.apple) APPLE_HINT_TEXT else HINT_TEXT
             ink.color = hintColour()
             ink.textAlign = Paint.Align.LEFT
             ink.getTextBounds(hint, 0, hint.length, bounds)
@@ -977,8 +1014,8 @@ class KeyView(
             // is a digit, a quote, or an underscore that hangs below the line.
             canvas.drawText(
                 hint,
-                inset + textUnit() * HINT_PAD,
-                faceTop + textUnit() * HINT_PAD - bounds.top,
+                hintLeft,
+                hintTop - bounds.top,
                 ink
             )
         }
@@ -987,10 +1024,10 @@ class KeyView(
     }
 
     /** The face a key's own character is set in. */
-    private fun labelFace() = if (theme.tahoma) classicFont else labelFont
+    private fun labelFace() = theme.face(classicFont, labelFont)
 
     /** And the face of everything that is a note about the key rather than the key: see [classicFont]. */
-    private fun quietFace() = if (theme.tahoma) classicFont else hintFont
+    private fun quietFace() = theme.face(classicFont, hintFont)
 
     /**
      * What is written across the key's middle.
@@ -1002,12 +1039,43 @@ class KeyView(
     private fun faceLabel(): String = when {
         glyph != null -> ""
         key.action == Action.SPACE -> key.label.takeIf { it != " " } ?: ""
-        key.action != null -> key.label
+        key.action != null -> if (theme.apple) appleLabel(key.label) else key.label
         shifted -> key.shifted ?: key.label.uppercase()
         else -> key.label
     }
 
+    /**
+     * What the iPhone calls the page keys, which is not what the phone did.
+     *
+     * Its symbols key says `123` and comes back as `ABC`, and the second symbol page is
+     * `#+=`. Mapped at the moment of drawing rather than in the layouts, because the service
+     * and the grid both find these keys by what they say - see [Layouts.SYMBOLS_LABEL] - and
+     * that has to stay true whichever theme is up.
+     */
+    private fun appleLabel(label: String): String = when (label) {
+        Layouts.SYMBOLS_LABEL -> "123"
+        Layouts.LETTERS_LABEL -> "ABC"
+        "=\\<" -> "#+="
+        else -> label
+    }
+
     companion object {
+
+        /**
+         * How large a square the iPhone's glyphs are fitted into, in key widths.
+         *
+         * One size for all of them, unlike the phone's: they were drawn for this keyboard,
+         * on one grid, each already the size it should come out against the others.
+         */
+        const val APPLE_GLYPH = 0.72f
+
+        /** The iPhone's emoji and return glyphs. See [glyphScale]. */
+        const val APPLE_SMALL_GLYPH = 0.62f
+
+        /** The iPhone's corner marks: further from its rounded corner, and smaller. */
+        const val APPLE_HINT_PAD = 0.2f
+        const val APPLE_HINT_PAD_TOP = 0.1f
+        const val APPLE_HINT_TEXT = 0.3f
 
         /** The two greys, as the alpha that produces them over black. See [fillFor]. */
         const val LETTER_FILL_ALPHA = 0.200f      // #333333 on Dark

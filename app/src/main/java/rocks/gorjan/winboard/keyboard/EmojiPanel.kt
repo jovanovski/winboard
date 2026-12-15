@@ -407,7 +407,8 @@ internal class EmojiPanel(context: Context, private var palette: KeyboardPalette
 
     /** The panel's own ground, which is the keyboard's. */
     private fun ground(): Int =
-        if (theme.drawsKeys) palette.background else blend(GROUND_ALPHA)
+        if (KeyboardGlass.showing(theme)) android.graphics.Color.TRANSPARENT
+        else if (theme.drawsKeys) palette.background else blend(GROUND_ALPHA)
 
     fun applyPalette(p: KeyboardPalette) {
         palette = p

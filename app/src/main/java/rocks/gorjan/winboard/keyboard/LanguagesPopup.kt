@@ -191,7 +191,7 @@ internal class LanguagesPopup(
          * padding a key's own label would have at that size.
          */
         fun widthFor(names: List<String>, cellH: Float): Float {
-            ink.typeface = if (theme.tahoma) classicFont else font
+            ink.typeface = theme.face(classicFont, font)
             ink.textSize = cellH * TEXT_FRACTION
             val widest = names.maxOfOrNull { ink.measureText(it) } ?: 0f
             return widest + cellH * PADDING
@@ -218,7 +218,7 @@ internal class LanguagesPopup(
          */
         private fun textSizeFor(names: List<String>, cellW: Float, cellH: Float): Float {
             val natural = cellH * TEXT_FRACTION
-            ink.typeface = if (theme.tahoma) classicFont else font
+            ink.typeface = theme.face(classicFont, font)
             ink.textSize = natural
             val widest = names.maxOfOrNull { ink.measureText(it) } ?: 0f
             val room = cellW - cellH * PADDING
@@ -234,7 +234,7 @@ internal class LanguagesPopup(
 
         override fun onDraw(canvas: Canvas) {
             if (names.isEmpty()) return
-            ink.typeface = if (theme.tahoma) classicFont else font
+            ink.typeface = theme.face(classicFont, font)
             ink.textAlign = Paint.Align.CENTER
             val chrome = theme.chrome
             val density = resources.displayMetrics.density
@@ -252,7 +252,7 @@ internal class LanguagesPopup(
                 } else if (chrome != null) {
                     chrome.key(
                         canvas, left, top, left + cellW, top + cellH,
-                        density, pressed = false, default = false
+                        density, pressed = false, default = false, lifted = theme.apple
                     )
                 } else {
                     face.color = fill()

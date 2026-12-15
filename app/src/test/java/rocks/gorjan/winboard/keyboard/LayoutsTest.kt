@@ -20,7 +20,12 @@ class LayoutsTest {
     private val everyLayout
         get() = Layouts.ALL_LANGUAGES + listOf(
             Layouts.SYMBOLS_1, Layouts.SYMBOLS_2, Layouts.NUMBER_PAD, Layouts.PHONE_PAD
-        ) + Layouts.ALL_LANGUAGES.map { Layouts.withNumberRow(it) }
+        ) + Layouts.ALL_LANGUAGES.map { Layouts.withNumberRow(it) } +
+            Layouts.ALL_LANGUAGES.flatMap { lang ->
+                listOf(",", "@").flatMap { ctx ->
+                    listOf(Layouts.forApple(lang, ctx), Layouts.forApple(Layouts.withNumberRow(lang), ctx))
+                }
+            }
 
     /**
      * Every row fills its layout's width exactly.
@@ -321,6 +326,27 @@ class LayoutsTest {
                 }
             }
         }
+    }
+
+    /**
+     * The iPhone's bottom row: `123`, emoji, space, return - and the contextual key with a
+     * full stop beside it only in a field that wanted something other than a comma.
+     */
+    @Test
+    fun appleBottomRow() {
+        val plain = Layouts.forApple(Layouts.EN_QWERTY, ",").rows.last().keys
+        assertEquals(
+            listOf(Action.SYMBOLS, Action.EMOJI, Action.SPACE, Action.ENTER),
+            plain.map { it.action }
+        )
+        val email = Layouts.forApple(Layouts.EN_QWERTY, "@").rows.last().keys
+        assertEquals(6, email.size)
+        assertTrue(email.any { it.contextual })
+        // The settings stay reachable from a hold on either row.
+        assertTrue(plain.any { it.holdAction == Action.SETTINGS })
+        assertTrue(email.any { it.holdAction == Action.SETTINGS })
+        // The symbol pages are left as they are.
+        assertTrue(Layouts.forApple(Layouts.SYMBOLS_1, ",") === Layouts.SYMBOLS_1)
     }
 
     private companion object {

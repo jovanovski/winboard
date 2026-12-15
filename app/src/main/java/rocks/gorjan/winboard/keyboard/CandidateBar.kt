@@ -318,7 +318,7 @@ class CandidateBar(
         }
 
     /** The face the words are set in, which is the theme's. */
-    private fun wordFace() = if (theme.tahoma) classicFont else font
+    private fun wordFace() = theme.face(classicFont, font)
 
     /** How far a finger may wander and still be holding still. */
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -692,7 +692,8 @@ class CandidateBar(
         // there too. See `KeyboardView.groundColour`, which is the same decision and has the
         // reasoning.
         face.color =
-            if (theme.drawsKeys) palette.background
+            if (KeyboardGlass.showing(theme)) android.graphics.Color.TRANSPARENT
+            else if (theme.drawsKeys) palette.background
             else ColorUtils.blendARGB(palette.background, palette.foreground, GROUND_ALPHA)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), face)
 
