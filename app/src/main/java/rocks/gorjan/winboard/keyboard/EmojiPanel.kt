@@ -900,7 +900,7 @@ internal class EmojiPanel(context: Context, private var palette: KeyboardPalette
          *
          * So the count is fixed and the cell is whatever the width divided by it comes to.
          * Nothing is left over by construction, and the same row appears on the ten-column
-         * English keyboard and the twelve-column Macedonian one.
+         * English keyboard and the twelve-column Serbian one.
          */
         private fun recomputeColumns() {
             columns = EMOJI_COLUMNS

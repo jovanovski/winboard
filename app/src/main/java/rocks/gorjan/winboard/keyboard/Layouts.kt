@@ -33,7 +33,7 @@ object Layouts {
     /**
      * The shoulders on a row that has only five or seven keys between them.
      *
-     * Macedonian's third row and both symbol pages' put fewer keys in the middle than the
+     * Serbian's third row and both symbol pages' put fewer keys in the middle than the
      * row has columns, so the two ends grow to take up the slack rather than the row being
      * left short. Two and a half units each is what ten columns less five symbols, and
      * twelve less seven letters, both come to.
@@ -155,7 +155,7 @@ object Layouts {
      * A row of letters, each with the symbol it holds written in its corner.
      *
      * [hints] is one character per key, in the same order, and may run out early - the
-     * Macedonian rows are twelve keys against ten numbers, and the last two simply carry
+     * Macedonian rows are eleven keys against ten numbers, and the last simply carries
      * nothing. A key's hint is also the first thing its hold produces, so writing it here is
      * both what marks the key and what arms it; see [Key.hint].
      */
@@ -197,6 +197,10 @@ object Layouts {
      * row and a ten-key Latin one both come out right without either being a special case.
      * The shoulders and the middle row's indents are then whatever is left over, split in the
      * proportion measured off the phone.
+     *
+     * [bottomSpan] is how wide the third row's letters are. Below one, the row is squeezed to
+     * fit between the shoulders and no longer has a say in the column count, so one crowded
+     * row does not make every other key on the keyboard narrower. See [MK_CYRILLIC].
      */
     private fun alphabet(
         id: String,
@@ -205,9 +209,11 @@ object Layouts {
         top: String,
         home: String,
         bottom: String,
-        alternates: Map<Char, String> = emptyMap()
+        alternates: Map<Char, String> = emptyMap(),
+        bottomSpan: Float = 1f
     ): KeyboardLayout {
-        val columns = maxOf(top.length, home.length, bottom.length + 3).toFloat()
+        val bottomColumns = if (bottomSpan < 1f) 0 else bottom.length + 3
+        val columns = maxOf(top.length, home.length, bottomColumns).toFloat()
 
         fun row(chars: String, hints: String) = chars.mapIndexed { i, c ->
             Key(
@@ -230,7 +236,7 @@ object Layouts {
 
         // Shift and backspace take the third row's slack instead. Seven letters in ten
         // columns leaves three, which comes back as exactly the measured 1.55 and 1.45.
-        val bottomSlack = columns - bottom.length
+        val bottomSlack = columns - bottom.length * bottomSpan
         val shiftSpan = bottomSlack * LEADING_SHARE
 
         return KeyboardLayout(
@@ -243,7 +249,7 @@ object Layouts {
                 indented(home, HOME_HINTS),
                 Row(
                     listOf(SHIFT.copy(span = shiftSpan)) +
-                        row(bottom, BOTTOM_HINTS) +
+                        row(bottom, BOTTOM_HINTS).map { it.copy(span = bottomSpan) } +
                         listOf(BACKSPACE.copy(span = bottomSlack - shiftSpan))
                 ),
                 spaceRow(columns)
@@ -409,9 +415,17 @@ object Layouts {
         "љњертзуиопшђ", "асдфгхјклчћж", "ѕџцвбнм"
     )
 
+    /**
+     * Gboard's arrangement, measured off it: eleven across rather than twelve, with `ѓ` and
+     * `ж` on the end of the third row instead of the ends of the first two.
+     *
+     * The third row's nine letters are a twentieth narrower than the rest, which is what
+     * leaves shift and backspace wide enough to hit without a twelfth column.
+     */
     val MK_CYRILLIC = alphabet(
         "mk_cyrillic", "Македонски", "mk",
-        "љњертѕуиопшѓ", "асдфгхјклчќж", "зџцвбнм"
+        "љњертѕуиопш", "асдфгхјклчќ", "зџцвбнмѓж",
+        bottomSpan = 0.95f
     )
 
     // ------------------------------------------------------------------ symbols

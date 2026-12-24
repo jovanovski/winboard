@@ -218,7 +218,7 @@ data class Row(
  *
  * [columns] is per-layout and fractional, which is the one place this parts company with the
  * calculator's grid - that one has four columns and always will. English wants ten across
- * and Macedonian wants twelve, and a keyboard that assumed ten would either lose letters or
+ * and Macedonian wants eleven, and a keyboard that assumed ten would either lose letters or
  * have to stack them.
  */
 data class KeyboardLayout(

@@ -404,7 +404,7 @@ internal class GifGrid(context: Context, private var palette: KeyboardPalette) :
          * How wide a column is, in key widths.
          *
          * Three, which on the ten-across English keyboard gives three columns and on the
-         * twelve-across Macedonian one gives four - the same physical width either way, which
+         * twelve-across Serbian one gives four - the same physical width either way, which
          * is the point of measuring it in keys rather than in columns.
          */
         const val COLUMN_UNITS = 3f

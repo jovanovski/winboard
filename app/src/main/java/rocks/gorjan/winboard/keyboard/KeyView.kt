@@ -162,6 +162,17 @@ class KeyView(
     var caretSlide: Boolean = true
 
     /**
+     * Whether the key fills its width up to the gutter, ignoring [KeyChrome.trimX].
+     *
+     * On for every language but English. Their keyboards mostly have more columns, and the
+     * iPhone's wide gaps leave keys that narrow looking too thin to aim at.
+     */
+    var fullWidth: Boolean = false
+
+    /** The theme's sideways trim in pixels, or none for a [fullWidth] key. */
+    private val sideTrim get() = if (fullWidth) 0f else (theme.chrome?.trimX ?: 0f) * keyW
+
+    /**
      * Whether a hold on the space bar offers the other languages.
      *
      * Pushed down from the grid, and false whenever there is only one language turned on:
@@ -874,7 +885,7 @@ class KeyView(
         val chrome = theme.chrome
         // Drawn further in than the gutter where the shell spaces its keys wider than the
         // phone did. The paint only: the view, and so the touch target, stays the size it was.
-        val trimX = (chrome?.trimX ?: 0f) * keyW
+        val trimX = sideTrim
         val trimY = (chrome?.trimY ?: 0f) * keyW
         val left = inset + trimX
         val top = faceTop + trimY
@@ -987,7 +998,7 @@ class KeyView(
         // in the curve, so it sits further in there, and a little smaller.
         val padX = textUnit() * if (theme.apple) APPLE_HINT_PAD else HINT_PAD
         val padY = textUnit() * if (theme.apple) APPLE_HINT_PAD_TOP else HINT_PAD
-        val hintLeft = inset + (theme.chrome?.trimX ?: 0f) * keyW + padX
+        val hintLeft = inset + sideTrim + padX
         val hintTop = faceTop + (theme.chrome?.trimY ?: 0f) * keyW + padY
         if (theme.cornerMarks) hintGlyph?.let { mark ->
             val side = (textUnit() * HINT_GLYPH).toInt()

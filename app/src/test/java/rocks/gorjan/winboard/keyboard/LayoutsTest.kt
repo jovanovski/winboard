@@ -64,6 +64,20 @@ class LayoutsTest {
         )
     }
 
+    /** Macedonian is where Gboard has it, key for key, and as wide as Gboard's. */
+    @Test
+    fun macedonianIsArrangedLikeGboard() {
+        val layout = Layouts.MK_CYRILLIC
+        val rows = layout.rows.take(3).map { row ->
+            row.keys.filter { it.action == null }.joinToString("") { it.output }
+        }
+        assertEquals(listOf("љњертѕуиопш", "асдфгхјклчќ", "зџцвбнмѓж"), rows)
+        assertEquals(11f, layout.columns)
+        for (key in layout.rows[2].keys.filter { it.action != null }) {
+            assertTrue("${key.action} is too narrow to hit", key.span > 1.15f)
+        }
+    }
+
     /** English keeps the ten hints that stand in for a number row. */
     @Test
     fun englishTopRowCarriesTheNumbers() {
@@ -96,7 +110,7 @@ class LayoutsTest {
     @Test
     fun theSpaceBarAbsorbsTheDifference() {
         val ten = Layouts.EN_QWERTY.rows.last().keys.first { it.action == Action.SPACE }
-        val twelve = Layouts.MK_CYRILLIC.rows.last().keys.first { it.action == Action.SPACE }
+        val twelve = Layouts.SR_CYRILLIC.rows.last().keys.first { it.action == Action.SPACE }
         assertEquals(
             "twelve columns should give the space bar exactly two more units",
             2.0,

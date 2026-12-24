@@ -22,7 +22,7 @@ import rocks.gorjan.winboard.KeyboardPalette
  * which is what lets a layout drawn for a 480-wide phone land correctly on hardware that is
  * a good deal wider and a great deal taller. It is the calculator's grid with two things
  * generalised: the column count is the layout's rather than a constant, because Macedonian
- * needs twelve across where English needs ten, and a key's width is a fraction rather than
+ * needs eleven across where English needs ten, and a key's width is a fraction rather than
  * a whole number, because the phone's enter key is 1.4 keys wide and nothing else will do.
  *
  * The height is *not* a free parameter. An input method is asked how tall it wants to be and
@@ -938,12 +938,16 @@ class KeyboardView(
         keys.forEach { it.visibility = GONE }
 
         val fresh = layout.id !in grids
+        // The symbol pages belong to no language and look the same from all of them.
+        val fullWidth = layout.language.isNotEmpty() &&
+            layout.language != Layouts.EN_QWERTY.language
         keys = grids.getOrPut(layout.id) {
             layout.rows.flatMap { it.keys }.map { key ->
                 KeyView(context, key, palette).also {
                     it.listener = listener
                     it.holdMillis = holdMillis
                     it.caretSlide = !joystick
+                    it.fullWidth = fullWidth
                     it.slideSelect = slideKeys
                     it.languageSwitch = languages.size > 1
                     it.theme = theme
